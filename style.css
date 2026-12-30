@@ -429,3 +429,56 @@ select{border:var(--gs-card-border);background:white;padding:7px;border-radius:8
 :is(#S03,#S08) .product:not([hidden]):not(:has(~ .product:not([hidden]))) {
   border-bottom: 0;
 }
+
+/* App shell. Keep the existing screen components and show one at a time. */
+body.app-mode {
+  min-height: 100svh;
+}
+.app-mode > main.wrap {
+  width: min(100%, 430px);
+  max-width: none;
+  margin-inline: auto;
+}
+.app-mode .flow {
+  padding: 0;
+}
+.app-mode .frames {
+  display: block;
+}
+.app-mode .frame[hidden],
+.app-mode .frame .caption,
+.app-mode .flow > h2,
+.app-mode .flow > p {
+  display: none;
+}
+.app-mode .phone,
+.app-mode .start {
+  min-height: 100svh;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+}
+.app-mode .phone {
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+.app-mode #S01 .actions {
+  padding-bottom: max(24px, env(safe-area-inset-bottom));
+}
+.app-mode .region-error {
+  color: var(--gs-error);
+  font: var(--gs-meta);
+}
+.app-mode :is(.phone-head strong,.start__header)[tabindex="-1"]:focus {
+  outline: none;
+}
+@media (min-width: 600px) {
+  .app-mode > main.wrap {
+    padding-block: 24px;
+  }
+  .app-mode .phone,
+  .app-mode .start {
+    min-height: calc(100svh - 48px);
+    border-radius: var(--gs-radius-dialog);
+    box-shadow: var(--tile-shadow);
+  }
+}
