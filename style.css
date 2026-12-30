@@ -482,3 +482,57 @@ body.app-mode {
     box-shadow: var(--tile-shadow);
   }
 }
+
+/* Slide only the active app screen and keep its surrounding background stable. */
+.app-mode .frame:not([hidden]) {
+  view-transition-name: app-screen;
+}
+
+html[data-motion]::view-transition-old(root),
+html[data-motion]::view-transition-new(root) {
+  animation: none;
+}
+html[data-motion]::view-transition-group(app-screen) {
+  animation-duration: 260ms;
+  animation-timing-function: cubic-bezier(.22, .65, .3, 1);
+  overflow: clip;
+}
+html[data-motion]::view-transition-image-pair(app-screen) {
+  isolation: isolate;
+  overflow: clip;
+}
+html[data-motion]::view-transition-old(app-screen),
+html[data-motion]::view-transition-new(app-screen) {
+  animation-duration: 260ms;
+  animation-timing-function: cubic-bezier(.22, .65, .3, 1);
+  animation-fill-mode: both;
+  mix-blend-mode: normal;
+}
+html[data-motion="forward"]::view-transition-old(app-screen) {
+  animation-name: gs-slide-out-left;
+}
+html[data-motion="forward"]::view-transition-new(app-screen) {
+  animation-name: gs-slide-in-right;
+}
+html[data-motion="back"]::view-transition-old(app-screen) {
+  animation-name: gs-slide-out-right;
+}
+html[data-motion="back"]::view-transition-new(app-screen) {
+  animation-name: gs-slide-in-left;
+}
+
+@keyframes gs-slide-out-left {
+  to { transform: translateX(-24%); opacity: 0; }
+}
+@keyframes gs-slide-in-right {
+  from { transform: translateX(26%); opacity: .35; }
+}
+@keyframes gs-slide-out-right {
+  to { transform: translateX(24%); opacity: 0; }
+}
+@keyframes gs-slide-in-left {
+  from { transform: translateX(-26%); opacity: .35; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-mode .frame { view-transition-name: none; }
+}

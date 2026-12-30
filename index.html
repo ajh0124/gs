@@ -1,4 +1,4 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>우리동네GS | 재고조회 프로토타입</title><link rel="stylesheet" href="style.css"></head><body class="app-mode">
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>우리동네GS | 재고조회 프로토타입</title><link rel="stylesheet" href="style.css?v=slide"></head><body class="app-mode">
 <main class="wrap">
 <section class="flow" id="guest"><h2>비회원</h2><p>가입 없이 상품을 검색하고 매장별 재고를 확인한다.</p><div class="frames"><article class="frame" id="S01" aria-label="재고조회 시작"><div class="caption"><span>S01</span><h3 id="S01-title">재고조회 시작</h3></div><div class="selected"><section class="start start--brand" aria-label="재고조회 시작">
         <header class="start__header">재고조회 시작</header>
@@ -82,10 +82,44 @@
       return frameIds.has(id) ? id : 'S01';
     }
 
-    function showFrame(frame, focusTarget) {
-      if (location.hash !== '#' + frame.id) location.hash = frame.id;
-      renderScreen(frame.id, focusTarget);
+    const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
+    let historyIndex = history.state?.prototypeIndex ?? 0;
+    let currentTransition;
+    let transitionRequest = 0;
+    history.replaceState({ ...history.state, prototypeIndex: historyIndex }, '');
+
+    function switchScreen(id, focusTarget, direction) {
+      const request = ++transitionRequest;
+      currentTransition?.skipTransition();
+      currentTransition = undefined;
+
+      if (activeFrame?.id === id || motionPreference.matches || !document.startViewTransition) {
+        delete document.documentElement.dataset.motion;
+        renderScreen(id, focusTarget);
+        return;
+      }
+
+      document.documentElement.dataset.motion = direction;
+      const transition = document.startViewTransition(() => {
+        if (request === transitionRequest) renderScreen(id, focusTarget);
+      });
+      currentTransition = transition;
+      transition.finished.then(() => {
+        if (request === transitionRequest) {
+          currentTransition = undefined;
+          delete document.documentElement.dataset.motion;
+        }
+      });
     }
+
+    function showFrame(frame, focusTarget, direction = 'forward') {
+      if (screenFromHash() !== frame.id) {
+        historyIndex += 1;
+        history.pushState({ prototypeIndex: historyIndex }, '', '#' + frame.id);
+      }
+      switchScreen(frame.id, focusTarget, direction);
+    }
+
 
     function setInputError(frame, invalid) {
       const { input, message } = searchForms.get(frame);
@@ -159,15 +193,9 @@
       setInputError(flow.resultFrame, false);
       setInputError(flow.startFrame, false);
 
-      // Restore the predefined comparison board once the result is left.
-      for (const { row } of flow.products) row.hidden = false;
-      flow.summary.textContent = flow.previewSummary;
-      searchForms.get(flow.resultFrame).input.value = flow.previewQuery;
-
       const { input } = searchForms.get(flow.startFrame);
       input.value = flow.submittedQuery;
-      flow.submittedQuery = '';
-      showFrame(flow.startFrame, input);
+      showFrame(flow.startFrame, input, 'back');
     }
 
     for (const flow of flows) {
@@ -175,7 +203,6 @@
       flow.resultFrame = document.getElementById(flow.result);
       flow.submittedQuery = '';
       flow.summary = flow.resultFrame.querySelector('.intro-block h4');
-      flow.previewSummary = flow.summary.textContent;
       flow.products = [...flow.resultFrame.querySelectorAll('.product')].map(row => ({
         row,
         terms: [
@@ -199,7 +226,6 @@
 
       connectForm(flow.startFrame, () => flow);
       connectForm(flow.resultFrame, () => flow);
-      flow.previewQuery = searchForms.get(flow.resultFrame).input.value;
 
       for (const link of flow.startFrame.querySelectorAll('[data-search-term]')) {
         link.addEventListener('click', event => {
@@ -268,9 +294,23 @@
       });
     }
 
-    window.addEventListener('hashchange', () => {
-      const id = screenFromHash();
-      if (activeFrame?.id !== id) renderScreen(id);
+    document.addEventListener('click', event => {
+      if (event.defaultPrevented || event.button !== 0 ||
+          event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+
+      const link = event.target.closest('a[href^="#"]');
+      const id = link?.hash.slice(1);
+      if (!frameIds.has(id)) return;
+      event.preventDefault();
+      const direction = link.matches('.phone-head a') ? 'back' : 'forward';
+      showFrame(document.getElementById(id), undefined, direction);
+    });
+
+    window.addEventListener('popstate', () => {
+      const nextIndex = history.state?.prototypeIndex ?? historyIndex;
+      const direction = nextIndex < historyIndex ? 'back' : 'forward';
+      historyIndex = nextIndex;
+      switchScreen(screenFromHash(), undefined, direction);
     });
     renderScreen(screenFromHash());
 
